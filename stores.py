@@ -1,8 +1,11 @@
 """Other shops selling Apple Watch S12 42mm Natural Titanium Milanese (MJGH4RK/A).
 
-check_all() returns {shop: "InStock" | "OutOfStock" | "PreOrder" | ... | "ERROR ..."}.
+check_all() returns {shop: {"s": "InStock" | "OutOfStock" | "PreOrder" | ... | "ERROR ...", "p": price_uah or None}}.
+A loud alert only when a shop is InStock at OFFICIAL_PRICE or cheaper.
 """
 import re, urllib.request
+
+OFFICIAL_PRICE = 45699
 
 SHOPS = {
     "Цитрус": "https://citrus.ua/smart-chasy/apple-watch-series-12-gps-plus-esim-42mm-natural-titanium-case-with-natural-milanese-loop-804578.html",
@@ -39,9 +42,23 @@ def status_of(html):
     return "UNKNOWN"
 
 
+def price_of(html):
+    """Lowest of the schema UAH price and the first visible UAH price (schema in USD is ignored)."""
+    found = []
+    m = re.search(r'"price"\s*:\s*"?([\d.]+)', html)
+    cur = re.search(r'"priceCurrency"\s*:\s*"(\w+)"', html)
+    if m and (not cur or cur.group(1) == "UAH") and float(m.group(1)) > 5000:
+        found.append(int(float(m.group(1))))
+    v = re.search(r'(\d{2})[\s\u00a0\u202f]?(\d{3})\s*(?:₴|грн)', html)
+    if v:
+        found.append(int(v.group(1) + v.group(2)))
+    return min(found) if found else None
+
+
 def check(url):
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "uk-UA,uk;q=0.9"})
-    return status_of(urllib.request.urlopen(req, timeout=30).read().decode("utf-8", "ignore"))
+    html = urllib.request.urlopen(req, timeout=30).read().decode("utf-8", "ignore")
+    return {"s": status_of(html), "p": price_of(html)}
 
 
 def check_all():
@@ -50,34 +67,55 @@ def check_all():
         try:
             out[shop] = check(url)
         except Exception as e:
-            out[shop] = f"ERROR {e}"[:80]
+            out[shop] = {"s": f"ERROR {e}"[:80], "p": None}
     return out
 
 
 if __name__ == "__main__":
     for k, v in check_all().items():
-        print(f"{k:10} {v}")
+        print(f"{k:10} {v['s']:12} {v['p']}")
 
 
 LABEL = {"InStock": "є в наявності", "OutOfStock": "немає в наявності", "PreOrder": "передзамовлення",
          "BackOrder": "під замовлення", "SoldOut": "розпродано"}
 
 
+def good(e):
+    return e["s"] == "InStock" and e["p"] is not None and e["p"] <= OFFICIAL_PRICE
+
+
 def changes(old, new):
-    """Yield (shop, before, after, priority) for real status changes; errors keep the old status."""
-    merged = dict(old)
-    for shop, st in new.items():
-        if st.startswith("ERROR") or st == "UNKNOWN":
+    """Yield (shop, before, after, priority) for real changes; errors keep the old entry.
+
+    Loud (5) when a shop becomes InStock at <= OFFICIAL_PRICE, quiet (2) for other status changes.
+    """
+    merged = {k: (v if isinstance(v, dict) else {"s": v, "p": None}) for k, v in old.items()}
+    events = []
+    for shop, e in new.items():
+        if e["s"].startswith("ERROR") or e["s"] == "UNKNOWN":
             continue
-        merged[shop] = st
-        before = old.get(shop)
-        if before is not None and before != st:
-            yield shop, before, st, (5 if st == "InStock" else 2)
+        before = merged.get(shop)
+        merged[shop] = e
+        if before is None:
+            continue
+        if good(e) and not good(before):
+            events.append((shop, before, e, 5))
+        elif e["s"] != before["s"]:
+            events.append((shop, before, e, 2))
     old.clear(); old.update(merged)
+    return events
+
+
+def describe(e):
+    st = LABEL.get(e["s"], e["s"])
+    return f"{st}, {e['p']} ₴" if e.get("p") else st
 
 
 def message(shop, before, after):
-    title = f"⌚ {shop}: {LABEL.get(after, after)}"
-    text = (f"{shop}: було «{LABEL.get(before, before)}», стало «{LABEL.get(after, after)}». "
+    if good(after):
+        title = f"⌚ {shop}: є за {after['p']} ₴!"
+    else:
+        title = f"⌚ {shop}: {describe(after)}"
+    text = (f"{shop}: було «{describe(before)}», стало «{describe(after)}». "
             "Перед оплатою подзвони й уточни, чи годинник фізично на складі.")
     return title, text

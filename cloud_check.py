@@ -40,29 +40,53 @@ def push(title, text, priority, url=URL):
         "https://ntfy.sh/", data=body.encode(), headers={"Content-Type": "application/json"}), timeout=20)
 
 
+STATUS = pathlib.Path(__file__).parent / "status.txt"
+mono = {"s": "?", "p": None}
+
+
+def status_text(shops, fresh):
+    def line(name, e):
+        return f"{name}: {stores.describe(e)}"
+    rows = ["⌚ Apple Watch S12 42mm Natural Titanium (MJGH4RK/A)",
+            f"Нормальна ціна: {stores.OFFICIAL_PRICE} ₴", "",
+            line("monomarket", mono), ""]
+    for shop, e in shops.items():
+        rows.append(line(shop, e) if shop in fresh else f"{shop}: перевіряє тільки Mac (сайт блокує хмару)")
+    rows += ["", "Хмара перевіряє кожні 2 хв, список оновлюється при будь-якій зміні.",
+             "Статуси сайтів можуть брехати — перед оплатою дзвони в магазин."]
+    return "\n".join(rows) + "\n"
+
+
 def check_stores():
     old = json.loads(STATE.read_text())
-    before = dict(old)
     new = stores.check_all()
     print(time.strftime("%H:%M:%S"), "stores:", new, flush=True)
-    for shop, was, now, prio in list(stores.changes(old, new)):
+    for shop, was, now, prio in stores.changes(old, new):
         title, text = stores.message(shop, was, now)
         print("CHANGE", title, flush=True)
         push(title + " (хмара)", text, prio, stores.SHOPS[shop])
-    if old != before:
-        STATE.write_text(json.dumps(old, ensure_ascii=False))
-        subprocess.run("git add state.json && git commit -qm 'Update shop statuses' && git push -q",
-                       shell=True, check=False)
+    fresh = {k for k, v in new.items() if not v["s"].startswith("ERROR")}
+    state = json.dumps(old, ensure_ascii=False)
+    status = status_text(old, fresh)
+    if state != STATE.read_text() or not STATUS.exists() or status != STATUS.read_text():
+        STATE.write_text(state)
+        STATUS.write_text(status)
+        subprocess.run("git add state.json status.txt && git commit -qm 'Update statuses' && "
+                       "git pull -q --rebase && git push -q", shell=True, check=False)
 
 
 end = time.time() + LOOP_MINUTES * 60
 while True:
     try:
         ok, price = fetch_status()
-        print(time.strftime("%H:%M:%S"), "IN STOCK" if ok else "out of stock", flush=True)
-        if ok:
+        print(time.strftime("%H:%M:%S"), f"IN STOCK {price}" if ok else "out of stock", flush=True)
+        if ok and price <= stores.OFFICIAL_PRICE:
             push("⌚ Є В НАЯВНОСТІ! (хмара)",
                  f"Apple Watch S12 42mm Natural Titanium (MJGH4RK/A) знову в наявності — {price} ₴. Купуй!", 5)
+        elif ok and mono["s"] != "InStock":
+            push(f"⌚ monomarket: є, але {price} ₴ (хмара)",
+                 f"Годинник з'явився на monomarket, але за {price} ₴ (нормальна ціна {stores.OFFICIAL_PRICE} ₴).", 3)
+        mono.update({"s": "InStock" if ok else "OutOfStock", "p": price if ok else None})
     except Exception as e:
         print(time.strftime("%H:%M:%S"), "ERROR", e, flush=True)
     try:
