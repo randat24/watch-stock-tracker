@@ -17,10 +17,19 @@ def fetch_status():
                       "(KHTML, like Gecko) Chrome/131.0 Safari/537.36",
         "Accept-Language": "uk-UA,uk;q=0.9"})
     html = urllib.request.urlopen(req, timeout=30).read().decode("utf-8").replace('\\"', '"')
-    m = re.search(r'"id":"%s","available":(true|false)' % PRODUCT_ID, html)
-    if not m:
+    return parse(html, PRODUCT_ID)
+
+
+def parse(html, pid):
+    """(in_stock, price): available:true AND a price AND at least one seller offer in state "available"."""
+    i = html.find('"id":"%s","available":' % pid)
+    if i < 0:
         raise ValueError("stock marker not found on the page")
-    return m.group(1) == "true"
+    block = html[i:i + 20000]
+    available = block.startswith('"id":"%s","available":true' % pid)
+    price = re.search(r'"priceMin":(\d+)', block)
+    offers = re.search(r'"offers":\[\{"id":"[^"]+","state":"available"', block)
+    return available and bool(price) and bool(offers), (int(price.group(1)) if price else None)
 
 
 def push(title, text, priority, url=URL):
@@ -49,11 +58,11 @@ def check_stores():
 end = time.time() + LOOP_MINUTES * 60
 while True:
     try:
-        ok = fetch_status()
+        ok, price = fetch_status()
         print(time.strftime("%H:%M:%S"), "IN STOCK" if ok else "out of stock", flush=True)
         if ok:
             push("⌚ Є В НАЯВНОСТІ! (хмара)",
-                 "Apple Watch S12 42mm Natural Titanium (MJGH4RK/A) знову в наявності — купуй!", 5)
+                 f"Apple Watch S12 42mm Natural Titanium (MJGH4RK/A) знову в наявності — {price} ₴. Купуй!", 5)
     except Exception as e:
         print(time.strftime("%H:%M:%S"), "ERROR", e, flush=True)
     try:
