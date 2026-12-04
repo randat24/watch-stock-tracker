@@ -50,7 +50,7 @@ UNRELIABLE = {"Цитрус"}  # showed InStock but refunded the order
 
 def say_and_links(shops, fresh):
     """Sentence to speak and URLs to open: Mr.Fix (priority) first, then shops at <= official price, cheapest first."""
-    good = [("monomarket", mono, URL)] if stores.good(mono) else []
+    good = [("monomarket", mono, URL)] if mono["s"] == "InStock" else []
     good += sorted(((k, e, stores.SHOPS[k]) for k, e in shops.items()
                     if k in fresh and stores.good(e, k) and k not in UNRELIABLE),
                    key=lambda x: stores.order(x[0], x[1]))
@@ -103,12 +103,9 @@ while True:
     try:
         ok, price = fetch_status()
         print(time.strftime("%H:%M:%S"), f"IN STOCK {price}" if ok else "out of stock", flush=True)
-        if ok and price <= stores.OFFICIAL_PRICE:
+        if ok:  # monomarket: urgent at any price, every check while in stock
             push("⌚ Є В НАЯВНОСТІ! (хмара)",
                  f"Apple Watch S12 42mm Natural Titanium (MJGH4RK/A) знову в наявності — {price} ₴. Купуй!", 5)
-        elif ok and mono["s"] != "InStock":
-            push(f"⌚ monomarket: є, але {price} ₴ (хмара)",
-                 f"Годинник з'явився на monomarket, але за {price} ₴ (нормальна ціна {stores.OFFICIAL_PRICE} ₴).", 3)
         mono.update({"s": "InStock" if ok else "OutOfStock", "p": price if ok else None})
     except Exception as e:
         print(time.strftime("%H:%M:%S"), "ERROR", e, flush=True)
