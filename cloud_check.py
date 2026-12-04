@@ -49,10 +49,11 @@ UNRELIABLE = {"Цитрус"}  # showed InStock but refunded the order
 
 
 def say_and_links(shops, fresh):
-    """Sentence to speak and URLs to open: shops InStock at <= official price, cheapest first."""
+    """Sentence to speak and URLs to open: Mr.Fix (priority) first, then shops at <= official price, cheapest first."""
     good = [("monomarket", mono, URL)] if stores.good(mono) else []
     good += sorted(((k, e, stores.SHOPS[k]) for k, e in shops.items()
-                    if k in fresh and stores.good(e) and k not in UNRELIABLE), key=lambda x: x[1]["p"])
+                    if k in fresh and stores.good(e, k) and k not in UNRELIABLE),
+                   key=lambda x: stores.order(x[0], x[1]))
     if not good:
         return ("Годинника за нормальною ціною поки ніде немає. Відкриваю Hotline.", [HOTLINE])
     names = ", ".join(f"{k} за {e['p']} гривень" for k, e, _ in good)

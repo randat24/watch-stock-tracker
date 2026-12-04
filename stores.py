@@ -6,6 +6,7 @@ A loud alert only when a shop is InStock at OFFICIAL_PRICE or cheaper.
 import re, urllib.request
 
 OFFICIAL_PRICE = 45699
+PRIORITY = ["Mr.Fix"]  # trusted shops: alert at any price and list first
 
 SHOPS = {
     "Цитрус": "https://citrus.ua/smart-chasy/apple-watch-series-12-gps-plus-esim-42mm-natural-titanium-case-with-natural-milanese-loop-804578.html",
@@ -80,14 +81,22 @@ LABEL = {"InStock": "є в наявності", "OutOfStock": "немає в н�
          "BackOrder": "під замовлення", "SoldOut": "розпродано"}
 
 
-def good(e):
-    return e["s"] == "InStock" and e["p"] is not None and e["p"] <= OFFICIAL_PRICE
+def good(e, shop=None):
+    if e["s"] != "InStock":
+        return False
+    return shop in PRIORITY or (e["p"] is not None and e["p"] <= OFFICIAL_PRICE)
+
+
+def order(shop, e):
+    """Sort key: priority shops first, then by price."""
+    return (PRIORITY.index(shop) if shop in PRIORITY else len(PRIORITY), e["p"] or 10**9)
 
 
 def changes(old, new):
     """Yield (shop, before, after, priority) for real changes; errors keep the old entry.
 
-    Loud (5) when a shop becomes InStock at <= OFFICIAL_PRICE, quiet (2) for other status changes.
+    Loud (5) when a shop becomes InStock at <= OFFICIAL_PRICE (any price for PRIORITY shops),
+    quiet (2) for other status changes.
     """
     merged = {k: (v if isinstance(v, dict) else {"s": v, "p": None}) for k, v in old.items()}
     events = []
@@ -98,7 +107,7 @@ def changes(old, new):
         merged[shop] = e
         if before is None:
             continue
-        if good(e) and not good(before):
+        if good(e, shop) and not good(before, shop):
             events.append((shop, before, e, 5))
         elif e["s"] != before["s"]:
             events.append((shop, before, e, 2))
@@ -112,7 +121,7 @@ def describe(e):
 
 
 def message(shop, before, after):
-    if good(after):
+    if good(after, shop):
         title = f"⌚ {shop}: є за {after['p']} ₴!"
     else:
         title = f"⌚ {shop}: {describe(after)}"
