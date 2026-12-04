@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Де годинник</title>
+<style>body{font:17px -apple-system,system-ui,sans-serif;margin:20px;line-height:1.5}pre{white-space:pre-wrap;font:inherit}
+a.btn{display:block;margin:10px 0;padding:14px;border-radius:12px;background:#0a84ff;color:#fff;text-align:center;text-decoration:none;font-weight:600}
+#note{color:#888}</style></head>
+<body><h2>⌚ Де годинник</h2><p id="say">Завантажую…</p><div id="links"></div><p id="note"></p><pre id="status"></pre>
+<script>
+const RAW = "https://raw.githubusercontent.com/randat24/watch-stock-tracker/main/";
+const get = f => fetch(RAW + f + "?t=" + Date.now(), {cache: "no-store"}).then(r => r.text());
+Promise.all([get("say.txt"), get("links.txt"), get("status.txt")]).then(([say, links, status]) => {
+  document.getElementById("say").textContent = say.trim();
+  document.getElementById("status").textContent = status;
+  const urls = links.split("\n").map(s => s.trim()).filter(s => s.startsWith("https://"));
+  const box = document.getElementById("links");
+  urls.forEach(u => { const a = document.createElement("a"); a.className = "btn"; a.href = u;
+    a.textContent = "Відкрити " + new URL(u).hostname; box.appendChild(a); });
+  if (urls.length) {
+    document.getElementById("note").textContent = "Через 3 секунди відкрию перший магазин…";
+    setTimeout(() => { location.href = urls[0]; }, 3000);
+  }
+}).catch(e => { document.getElementById("say").textContent = "Не вдалося завантажити дані: " + e; });
+</script></body></html>
