@@ -41,6 +41,23 @@ def push(title, text, priority, url=URL):
 
 
 STATUS = pathlib.Path(__file__).parent / "status.txt"
+SAY = pathlib.Path(__file__).parent / "say.txt"
+LINKS = pathlib.Path(__file__).parent / "links.txt"
+HOTLINE = ("https://hotline.ua/ua/mobile-umnye-chasy-smartwatch/"
+           "apple-watch-series-12-gps-plus-cellular-42mm-natural-titanium-case-with-natural-milanese-l/")
+UNRELIABLE = {"Цитрус"}  # showed InStock but refunded the order
+
+
+def say_and_links(shops, fresh):
+    """Sentence to speak and URLs to open: shops InStock at <= official price, cheapest first."""
+    good = [("monomarket", mono, URL)] if stores.good(mono) else []
+    good += sorted(((k, e, stores.SHOPS[k]) for k, e in shops.items()
+                    if k in fresh and stores.good(e) and k not in UNRELIABLE), key=lambda x: x[1]["p"])
+    if not good:
+        return ("Годинника за нормальною ціною поки ніде немає. Відкриваю Hotline.", [HOTLINE])
+    names = ", ".join(f"{k} за {e['p']} гривень" for k, e, _ in good)
+    return (f"Годинник є на сайтах: {names}. Перед оплатою подзвони в магазин. Відкриваю.",
+            [u for _, _, u in good[:3]])
 mono = {"s": "?", "p": None}
 
 
@@ -68,10 +85,15 @@ def check_stores():
     fresh = {k for k, v in new.items() if not v["s"].startswith("ERROR")}
     state = json.dumps(old, ensure_ascii=False)
     status = status_text(old, fresh)
-    if state != STATE.read_text() or not STATUS.exists() or status != STATUS.read_text():
+    say, links = say_and_links(old, fresh)
+    links = "\n".join(links) + "\n"
+    if (state != STATE.read_text() or not STATUS.exists() or status != STATUS.read_text()
+            or not SAY.exists() or say != SAY.read_text() or links != LINKS.read_text()):
         STATE.write_text(state)
         STATUS.write_text(status)
-        subprocess.run("git add state.json status.txt && git commit -qm 'Update statuses' && "
+        SAY.write_text(say)
+        LINKS.write_text(links)
+        subprocess.run("git add state.json status.txt say.txt links.txt && git commit -qm 'Update statuses' && "
                        "git pull -q --rebase && git push -q", shell=True, check=False)
 
 
