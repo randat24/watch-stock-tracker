@@ -3,8 +3,11 @@ on:
   schedule:
     - cron: "*/20 * * * *"
   workflow_dispatch:
+    inputs:
+      minutes:
+        default: "45"
 concurrency:
-  group: stock-check
+  group: stock-check-${{ inputs.minutes || '45' }}
   cancel-in-progress: true
 jobs:
   check:
@@ -15,4 +18,4 @@ jobs:
       - run: python3 cloud_check.py
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
-          LOOP_MINUTES: "45"
+          LOOP_MINUTES: ${{ inputs.minutes || '45' }}
