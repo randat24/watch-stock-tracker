@@ -9,13 +9,18 @@ on:
 concurrency:
   group: stock-check-${{ inputs.minutes || '45' }}
   cancel-in-progress: true
+permissions:
+  contents: write
 jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
-      - run: python3 cloud_check.py
+      - run: |
+          git config user.name "stock-bot"
+          git config user.email "stock-bot@users.noreply.github.com"
+          python3 cloud_check.py
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           LOOP_MINUTES: ${{ inputs.minutes || '45' }}
