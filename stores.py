@@ -6,7 +6,7 @@ A loud alert only when a shop is InStock at OFFICIAL_PRICE or cheaper.
 import re, urllib.request
 
 OFFICIAL_PRICE = 45699
-PRIORITY = ["Mr.Fix"]  # trusted shops: alert at any price and list first
+PRIORITY = ["Mr.Fix", "iSpace"]  # trusted shops: alert at any price and list first
 
 SHOPS = {
     "Цитрус": "https://citrus.ua/smart-chasy/apple-watch-series-12-gps-plus-esim-42mm-natural-titanium-case-with-natural-milanese-loop-804578.html",
@@ -18,6 +18,7 @@ SHOPS = {
     "AppleFun": "https://applefun.com.ua/ua/chasy/series-12/apple-watch-series-12-gps-cellular-42mm-natural-titanium-case-with-natural-milanese-loop-mjgh4",
     "ЖУК": "https://zhuk.ua/product-apple-watch-series-12-gps-cellular-42mm-natural-titanium-case-w-natural-milanese-loop-mjgh4/",
     "GRO": "https://gro.ua/product/apple/apple-watch/apple-watch-series-12/smart-godinnik-apple-watch-series-12-gps-cellular-42mm-natural-titanium-case-with-natural-milanese-loop-mjgh4/",
+    "iSpace": "https://ispace.ua/ru/product/apple-watch-series-12-gps-cellular-milanskii-setcatyi-braslet-42mm-natural-titanium-mjgh4rk-a",
     "aStore": "https://astore.org.ua/watch/watch-12/apple-watch-series-12-gps-cellular-42mm-natural-titanium-case-with-natural-milanese-loop-mjgh4",
 }
 UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
