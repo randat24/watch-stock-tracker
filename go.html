@@ -15,9 +15,5 @@ Promise.all([get("say.txt"), get("links.txt"), get("status.txt")]).then(([say, l
   const box = document.getElementById("links");
   urls.forEach(u => { const a = document.createElement("a"); a.className = "btn"; a.href = u;
     a.textContent = "Відкрити " + new URL(u).hostname; box.appendChild(a); });
-  if (urls.length) {
-    document.getElementById("note").textContent = "Через 3 секунди відкрию перший магазин…";
-    setTimeout(() => { location.href = urls[0]; }, 3000);
-  }
 }).catch(e => { document.getElementById("say").textContent = "Не вдалося завантажити дані: " + e; });
 </script></body></html>
