@@ -50,7 +50,8 @@ def price_of(html):
     cur = re.search(r'"priceCurrency"\s*:\s*"(\w+)"', html)
     if m and (not cur or cur.group(1) == "UAH") and float(m.group(1)) > 5000:
         found.append(int(float(m.group(1))))
-    v = re.search(r'(\d{2})[\s\u00a0\u202f]?(\d{3})\s*(?:₴|грн)', html)
+    # first visible price that is not a menu filter like "до 25 000 грн", "від 50 000 грн" or "25 000 - 35 000 грн"
+    v = re.search(r'(?<!до )(?<!від )(?<!- )\b(\d{2})[\s\u00a0\u202f]?(\d{3})\s*(?:₴|грн)', html)
     if v:
         found.append(int(v.group(1) + v.group(2)))
     return min(found) if found else None
